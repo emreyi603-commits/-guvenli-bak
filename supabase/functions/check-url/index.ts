@@ -1,89 +1,37 @@
+import { withSupabase } from "npm:@supabase/server@1";
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
-
-Deno.serve(async (req: Request) => {
-  if (req.method === "OPTIONS") {
-    return new Response("ok", { headers: corsHeaders });
-  }
-
+const securedHandler = withSupabase({ auth: "publishable" }, async (req: Request) => {
   const json = (body: Record<string, unknown>, status = 200) =>
-    new Response(JSON.stringify(body), {
-      status,
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
-    });
-
-  if (req.method !== "POST") {
-    return json({ error: "Yalnızca POST isteği kabul edilir." }, 405);
-  }
-
+    new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+  if (req.method !== "POST") return json({ error: "Yalnızca POST isteği kabul edilir." }, 405);
   const apiKey = Deno.env.get("THREAT_LIVE_API_KEY");
-  if (!apiKey) {
-    return json({ error: "Tehdit kontrol hizmeti yapılandırılmamış." }, 503);
-  }
-
+  if (!apiKey) return json({ error: "Tehdit kontrol hizmeti yapılandırılmamış." }, 503);
   try {
     const body = await req.json();
     const rawUrl = typeof body?.url === "string" ? body.url.trim() : "";
-    if (!rawUrl || rawUrl.length > 2048) {
-      return json({ error: "Geçerli bir bağlantı girin (en fazla 2048 karakter)." }, 400);
-    }
-
+    if (!rawUrl || rawUrl.length > 2048) return json({ error: "Geçerli bir bağlantı girin (en fazla 2048 karakter)." }, 400);
     let parsed: URL;
-    try {
-      parsed = new URL(rawUrl);
-    } catch {
-      return json({ error: "Bağlantı biçimi geçersiz." }, 400);
-    }
-
-    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
-      return json({ error: "Yalnızca HTTP veya HTTPS bağlantıları kontrol edilir." }, 400);
-    }
-    if (parsed.username || parsed.password) {
-      return json({ error: "Kullanıcı bilgisi içeren bağlantılar kabul edilmez." }, 400);
-    }
-
+    try { parsed = new URL(rawUrl); } catch { return json({ error: "Bağlantı biçimi geçersiz." }, 400); }
+    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return json({ error: "Yalnızca HTTP veya HTTPS bağlantıları kontrol edilir." }, 400);
+    if (parsed.username || parsed.password) return json({ error: "Kullanıcı bilgisi içeren bağlantılar kabul edilmez." }, 400);
     const endpoint = new URL("https://feed.threat.live/v1/lookup/url");
     endpoint.searchParams.set("u", parsed.href);
-
-    const upstream = await fetch(endpoint, {
-      method: "GET",
-      headers: { Authorization: `Bearer ${apiKey}`, Accept: "application/json" },
-    });
-
+    const upstream = await fetch(endpoint, { method: "GET", headers: { Authorization: `Bearer ${apiKey}`, Accept: "application/json" } });
     if (!upstream.ok) {
       const retryable = upstream.status === 429 || upstream.status >= 500;
-      return json({
-        error: upstream.status === 401
-          ? "Threat.live API anahtarı geçersiz veya iptal edilmiş."
-          : "Tehdit kontrol hizmetinden yanıt alınamadı.",
-        retryable,
-        provider: "Threat.live",
-      }, upstream.status === 429 ? 429 : 502);
+      return json({ error: upstream.status === 401 ? "Threat.live API anahtarı geçersiz veya iptal edilmiş." : "Tehdit kontrol hizmetinden yanıt alınamadı.", retryable, provider: "Threat.live" }, upstream.status === 429 ? 429 : 502);
     }
-
     const result = await upstream.json();
-    if (typeof result?.listed !== "boolean") {
-      return json({
-        error: "Tehdit kontrol hizmetinden beklenmeyen yanıt alındı.",
-        retryable: true,
-        provider: "Threat.live",
-      }, 502);
-    }
-
-    return json({
-      checked: true,
-      matched: result.listed,
-      message: result.listed
-        ? "Bu bağlantı Threat.live tehdit kayıtlarında bulundu. Açmayın."
-        : "Threat.live kayıtlarında eşleşme bulunamadı. Bu, bağlantının güvenli olduğunu kanıtlamaz.",
-      checkedAt: new Date().toISOString(),
-      provider: "Threat.live",
-      categories: Array.isArray(result.categories) ? result.categories : [],
-    });
-  } catch {
-    return json({ error: "İstek işlenemedi. Bağlantıyı kontrol edip yeniden deneyin." }, 400);
-  }
+    if (typeof result?.listed !== "boolean") return json({ error: "Tehdit kontrol hizmetinden beklenmeyen yanıt alındı.", retryable: true, provider: "Threat.live" }, 502);
+    return json({ checked: true, matched: result.listed, message: result.listed ? "Bu bağlantı Threat.live tehdit kayıtlarında bulundu. Açmayın." : "Threat.live kayıtlarında eşleşme bulunamadı. Bu, bağlantının güvenli olduğunu kanıtlamaz.", checkedAt: new Date().toISOString(), provider: "Threat.live", categories: Array.isArray(result.categories) ? result.categories : [] });
+  } catch { return json({ error: "İstek işlenemedi. Bağlantıyı kontrol edip yeniden deneyin." }, 400); }
 });
+export default {
+  fetch: (req: Request) => req.method === "OPTIONS"
+    ? Promise.resolve(new Response("ok", { headers: corsHeaders }))
+    : securedHandler(req),
+};
