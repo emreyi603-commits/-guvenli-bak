@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#10243a">
+<title>Güvenli Bak</title>
+<style>
+:root{color-scheme:dark;--bg:#0b1726;--panel:#14263a;--line:#29425c;--text:#f3f7fb;--muted:#b5c5d5;--accent:#55d6be;--warn:#ffc56b}
+*{box-sizing:border-box}body{margin:0;background:linear-gradient(160deg,#10243a,#08111d);color:var(--text);font:16px system-ui,-apple-system,Segoe UI,sans-serif}
+main{max-width:720px;margin:auto;padding:22px 16px 48px}.brand{font-size:28px;font-weight:800;letter-spacing:-.5px}.sub{color:var(--muted);margin:5px 0 20px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:17px;margin:14px 0}
+h2{font-size:18px;margin:0 0 12px}textarea,input{width:100%;border:1px solid var(--line);border-radius:12px;background:#091827;color:var(--text);padding:13px;font:inherit}textarea{min-height:130px;resize:vertical}
+button{border:0;border-radius:12px;background:var(--accent);color:#06221e;font-weight:750;padding:13px 16px;font:inherit;cursor:pointer;margin:8px 6px 0 0}
+button.secondary{background:#29445f;color:var(--text)}button:disabled{opacity:.5}
+.result{margin-top:13px;padding:14px;border-radius:12px;background:#091827;border:1px solid var(--line);white-space:pre-wrap;line-height:1.5}
+.note{font-size:13px;color:var(--muted);line-height:1.5}.good{color:var(--accent)}.caution{color:var(--warn)}
+video{width:100%;max-height:280px;background:#000;border-radius:12px;margin-top:12px;display:none}
+a{color:var(--accent)}footer{color:var(--muted);font-size:12px;margin-top:24px}
+</style>
+</head>
+<body><main>
+<div class="brand">🛡️ Güvenli Bak</div>
+<p class="sub">Şüpheli mesajları, bağlantıları ve QR kodlarını dikkatlice incele.</p>
+<section class="panel">
+<h2>1. Mesaj veya bağlantı kontrolü</h2>
+<textarea id="message" placeholder="Şüpheli SMS'i veya bağlantıyı buraya yapıştır..."></textarea>
+<button id="check">Kontrol et</button>
+<div id="messageResult" class="result" hidden></div>
+</section>
+<section class="panel">
+<h2>2. QR kod kontrolü</h2>
+<p class="note">Kamerayla tara veya QR koddan çıkan metni aşağıya yapıştır.</p>
+<button id="camera">Kamerayı aç</button><button id="stop" class="secondary" disabled>Kamerayı kapat</button>
+<video id="video" playsinline></video>
+<div style="height:10px"></div>
+<input id="qrText" placeholder="QR kod içeriğini buraya yapıştır">
+<button id="checkQr">QR içeriğini kontrol et</button>
+<div id="qrResult" class="result" hidden></div>
+</section>
+<section class="panel">
+<h2>Önemli güvenlik notu</h2>
+<p class="note">Bu ilk sürüm, metindeki bazı şüpheli işaretleri ve bağlantı biçimlerini yerel olarak kontrol eder. Henüz gerçek zamanlı tehdit veritabanına bağlanmaz. “Belirgin risk bulunamadı” sonucu, bağlantının güvenli olduğu anlamına gelmez. Şüpheli bağlantıları açmayın; şifre, kart bilgisi veya doğrulama kodu paylaşmayın.</p>
+</section>
+<footer>Güvenli Bak • İlk deneme sürümü • Girilen metin bu sayfada yerel olarak incelenir; dış servise gönderilmez.</footer>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+function inspect(value){
+ const s=value.trim(); if(!s)return {level:"İçerik girilmedi",detail:"Önce mesaj, bağlantı veya QR içeriği yapıştırın."};
+ const lower=s.toLocaleLowerCase("tr");
+ const flags=[];
+ const patterns=[
+  [/şifreniz.{0,35}(askıya|kapat|sona|doğrula)|hesabınız.{0,35}(askıya|kapat|blok)/i,"Hesap veya şifre tehdidi"],
+  [/(hemen|derhal|son dakika|acil).{0,50}(tıkla|giriş yap|doğrula|öde)/i,"Acele ettirme / baskı"],
+  [/(ödül|ikramiye|hediye|çekiliş).{0,60}(kazandın|kazandınız|almak|teslim)/i,"Beklenmedik ödül vaadi"],
+  [/(iban|banka|kredi kartı|kart bilgisi).{0,50}(gönder|gir|paylaş|doğrula)/i,"Finansal bilgi isteme"],
+  [/(doğrulama kodu|tek kullanımlık şifre|otp).{0,50}(paylaş|gönder|ilet)/i,"Doğrulama kodu isteme"]
+ ];
+ for(const [re,label] of patterns)if(re.test(lower))flags.push(label);
+ const urls=s.match(/(?:https?:\/\/|www\.)[^\s<>"']+/gi)||[];
+ for(const raw of urls){
+  const u=raw.replace(/[),.!?]+$/,"");
+  try{
+   const parsed=new URL(u.startsWith("www.")?"https://"+u:u);
+   if(/^\d{1,3}(\.\d{1,3}){3}$/.test(parsed.hostname))flags.push("IP adresi kullanan bağlantı");
+   if(parsed.hostname.includes("xn--"))flags.push("Benzer karakter içerebilen alan adı");
+   if(parsed.protocol!=="https:")flags.push("HTTPS kullanmayan bağlantı");
+   if(parsed.hostname.split(".").length>4)flags.push("Alışılmadık uzun alan adı");
+  }catch(e){flags.push("Biçimi çözümlenemeyen bağlantı");}
+ }
+ const unique=[...new Set(flags)];
+ if(unique.length)return {level:"DİKKAT: Şüpheli işaretler bulundu",detail:"• "+unique.join("\n• ")+"\n\nBağlantıyı açmayın ve kişisel bilgi paylaşmayın. Bu otomatik ön incelemedir; kesin dolandırıcılık tespiti değildir."};
+ return {level:"Belirgin bir risk işareti bulunamadı",detail:"Bu sonuç güvenli olduğu anlamına gelmez. Göndereni başka bir kanaldan doğrulayın; beklenmeyen bağlantıları açmayın."};
+}
+function show(id,value){const r=inspect(value);const el=$(id);el.hidden=false;el.textContent=r.level+"\n\n"+r.detail;}
+$("check").onclick=()=>show("messageResult",$("message").value);
+$("checkQr").onclick=()=>show("qrResult",$("qrText").value);
+let stream=null,detector=null,raf=null;
+$("camera").onclick=async()=>{
+ try{
+  if(!("BarcodeDetector" in window))throw new Error("Bu tarayıcı QR taramayı desteklemiyor. QR içeriğini elle yapıştırabilirsiniz.");
+  detector=new BarcodeDetector({formats:["qr_code"]});
+  stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:"environment"}});
+  $("video").srcObject=stream;$("video").style.display="block";await $("video").play();$("stop").disabled=false;$("camera").disabled=true;
+  const scan=async()=>{if(!stream)return;try{const codes=await detector.detect($("video"));if(codes.length){$("qrText").value=codes[0].rawValue;show("qrResult",codes[0].rawValue);stopCamera();return;}}catch(e){}raf=requestAnimationFrame(scan);};scan();
+ }catch(e){alert(e.message||"Kamera açılamadı. HTTPS bağlantısı ve tarayıcı kamera izni gereklidir.");}
+};
+function stopCamera(){if(raf)cancelAnimationFrame(raf);if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;$("video").srcObject=null;$("video").style.display="none";$("stop").disabled=true;$("camera").disabled=false;}
+$("stop").onclick=stopCamera;
+</script></body></html>
