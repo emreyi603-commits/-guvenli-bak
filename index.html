@@ -40,9 +40,9 @@ a{color:var(--accent)}footer{color:var(--muted);font-size:12px;margin-top:24px}
 </section>
 <section class="panel">
 <h2>Önemli güvenlik notu</h2>
-<p class="note">Bu ilk sürüm, metindeki bazı şüpheli işaretleri ve bağlantı biçimlerini yerel olarak kontrol eder. Henüz gerçek zamanlı tehdit veritabanına bağlanmaz. “Belirgin risk bulunamadı” sonucu, bağlantının güvenli olduğu anlamına gelmez. Şüpheli bağlantıları açmayın; şifre, kart bilgisi veya doğrulama kodu paylaşmayın.</p>
+<p class="note">Bu ilk sürüm, metindeki bazı şüpheli işaretleri ve bağlantı biçimlerini yerel olarak kontrol eder. Bağlantılar ayrıca Threat.live gerçek zamanlı tehdit kayıtlarında kontrol edilir. “Belirgin risk bulunamadı” sonucu, bağlantının güvenli olduğu anlamına gelmez. Şüpheli bağlantıları açmayın; şifre, kart bilgisi veya doğrulama kodu paylaşmayın.</p>
 </section>
-<footer>Güvenli Bak • İlk deneme sürümü • Girilen metin bu sayfada yerel olarak incelenir; dış servise gönderilmez.</footer>
+<footer>Güvenli Bak • İlk deneme sürümü • Mesaj metni yerel olarak incelenir. Bulunan bağlantılar Threat.live kontrolü için sunucuya gönderilir.</footer>
 </main>
 <script>
 const $=id=>document.getElementById(id);
@@ -73,7 +73,24 @@ function inspect(value){
  if(unique.length)return {level:"DİKKAT: Şüpheli işaretler bulundu",detail:"• "+unique.join("\n• ")+"\n\nBağlantıyı açmayın ve kişisel bilgi paylaşmayın. Bu otomatik ön incelemedir; kesin dolandırıcılık tespiti değildir."};
  return {level:"Belirgin bir risk işareti bulunamadı",detail:"Bu sonuç güvenli olduğu anlamına gelmez. Göndereni başka bir kanaldan doğrulayın; beklenmeyen bağlantıları açmayın."};
 }
-function show(id,value){const r=inspect(value);const el=$(id);el.hidden=false;el.textContent=r.level+"\n\n"+r.detail;}
+const SUPABASE_URL="https://yiijypagweqavcnworel.supabase.co";
+const SUPABASE_PUBLISHABLE_KEY="sb_publishable_QlhesUO9mJNzZ3w-kRCZYg_9zjtIa0N";
+async function checkThreat(url){
+ const response=await fetch(SUPABASE_URL+"/functions/v1/check-url",{method:"POST",headers:{"Content-Type":"application/json","apikey":SUPABASE_PUBLISHABLE_KEY},body:JSON.stringify({url})});
+ const data=await response.json().catch(()=>({}));
+ if(!response.ok)throw new Error(data.error||"Tehdit kontrolü şu anda yapılamadı.");
+ return data;
+}
+async function show(id,value){
+ const el=$(id);el.hidden=false;const local=inspect(value);el.textContent=local.level+"\n\n"+local.detail;
+ const found=value.match(/(?:https?:\/\/|www\.)[^\s<>"']+/gi)||[];
+ const urls=[...new Set(found.map(u=>u.replace(/[),.!?]+$/,"")).map(u=>u.startsWith("www.")?"https://"+u:u))];
+ for(const url of urls){
+  el.textContent+="\n\nThreat.live kontrol ediliyor: "+url;
+  try{const result=await checkThreat(url);el.textContent+="\n"+(result.matched?"⚠️ TEHDİT KAYDI BULUNDU":"Threat.live kayıtlarında eşleşme bulunamadı")+(result.categories?.length?"\nKategoriler: "+result.categories.join(", "):"")+"\n"+(result.message||"");}
+  catch(error){el.textContent+="\nThreat.live kontrol hatası: "+error.message;}
+ }
+}
 $("check").onclick=()=>show("messageResult",$("message").value);
 $("checkQr").onclick=()=>show("qrResult",$("qrText").value);
 let stream=null,detector=null,raf=null;
