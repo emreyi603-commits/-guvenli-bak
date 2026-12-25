@@ -1,0 +1,2 @@
+[functions.check-url]
+verify_jwt = false
