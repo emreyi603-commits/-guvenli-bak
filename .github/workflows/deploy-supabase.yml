@@ -29,3 +29,16 @@ jobs:
           test -n "$SUPABASE_ACCESS_TOKEN" || (echo "SUPABASE_ACCESS_TOKEN secret is missing" && exit 1)
           test -n "$SUPABASE_PROJECT_ID" || (echo "SUPABASE_PROJECT_ID secret is missing" && exit 1)
           supabase functions deploy check-url --project-ref "$SUPABASE_PROJECT_ID" --yes
+
+      - name: Automatically test live Threat.live connection
+        env:
+          SUPABASE_URL: https://yiijypagweqavcnworel.supabase.co
+          SUPABASE_PUBLISHABLE_KEY: sb_publishable_QlhesUO9mJNzZ3w-kRCZYg_9zjtIa0N
+        run: |
+          response=$(curl --silent --show-error --fail-with-body \
+            --request POST "$SUPABASE_URL/functions/v1/check-url" \
+            --header "apikey: $SUPABASE_PUBLISHABLE_KEY" \
+            --header "Content-Type: application/json" \
+            --data '{"url":"https://example.com"}')
+          echo "$response" | jq .
+          echo "$response" | jq -e '.checked == true and (.matched | type == "boolean") and .provider == "Threat.live"'
