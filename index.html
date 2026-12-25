@@ -97,7 +97,7 @@ async function show(id,value){
   try{
    const result=await checkThreat(url);
    if(result.matched){state="danger";priority=Math.max(priority,4);paint();}
-   el.textContent+="\n"+(result.matched?"⚠️ TEHDİT KAYDI BULUNDU":"Threat.live kayıtlarında eşleşme bulunamadı")+(result.categories?.length?"\nKategoriler: "+result.categories.join(", "):"")+"\n"+(result.message|| (result.matched?"Tehdit kaydı bulundu.":"Eşleşme bulunmaması güvenli olduğunu kanıtlamaz."))+(result.matched?"\nBu bağlantıyı açmayın.":"");
+   el.textContent+="\n"+(result.message||(result.matched?"⚠️ TEHDİT KAYDI BULUNDU":"Threat.live kayıtlarında eşleşme bulunamadı. Eşleşme bulunmaması güvenli olduğunu kanıtlamaz."))+(result.categories?.length?"\nKategoriler: "+result.categories.join(", "):"")+(result.matched?"\nBu bağlantıyı açmayın.":"");
   }catch(error){
    if(priority<2){state="unavailable";priority=2;paint();}
    el.textContent+="\nThreat.live kontrolü yapılamadı: "+error.message+"\nBu bağlantı kontrol edilemedi; güvenli kabul etmeyin.";
