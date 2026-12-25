@@ -19,7 +19,7 @@ Deno.serve(async (req: Request) => {
     return json({ error: "Yalnızca POST isteği kabul edilir." }, 405);
   }
 
-  const apiKey = Deno.env.get("GOOGLE_WEB_RISK_API_KEY");
+  const apiKey = Deno.env.get("THREAT_LIVE_API_KEY");
   if (!apiKey) {
     return json({ error: "Tehdit kontrol hizmeti yapılandırılmamış." }, 503);
   }
@@ -45,28 +45,43 @@ Deno.serve(async (req: Request) => {
       return json({ error: "Kullanıcı bilgisi içeren bağlantılar kabul edilmez." }, 400);
     }
 
-    const endpoint = new URL("https://webrisk.googleapis.com/v1/uris:search");
-    endpoint.searchParams.set("uri", parsed.href);
-    endpoint.searchParams.append("threatTypes", "MALWARE");
-    endpoint.searchParams.append("threatTypes", "SOCIAL_ENGINEERING");
-    endpoint.searchParams.append("threatTypes", "UNWANTED_SOFTWARE");
-    endpoint.searchParams.set("key", apiKey);
+    const endpoint = new URL("https://feed.threat.live/v1/lookup/url");
+    endpoint.searchParams.set("u", parsed.href);
 
-    const upstream = await fetch(endpoint, { method: "GET" });
+    const upstream = await fetch(endpoint, {
+      method: "GET",
+      headers: { Authorization: `Bearer ${apiKey}`, Accept: "application/json" },
+    });
+
     if (!upstream.ok) {
-      return json({ error: "Tehdit kontrol hizmetinden yanıt alınamadı.", retryable: upstream.status >= 500 }, 502);
+      const retryable = upstream.status === 429 || upstream.status >= 500;
+      return json({
+        error: upstream.status === 401
+          ? "Threat.live API anahtarı geçersiz veya iptal edilmiş."
+          : "Tehdit kontrol hizmetinden yanıt alınamadı.",
+        retryable,
+        provider: "Threat.live",
+      }, upstream.status === 429 ? 429 : 502);
     }
 
     const result = await upstream.json();
-    const matched = Boolean(result?.threat);
+    if (typeof result?.listed !== "boolean") {
+      return json({
+        error: "Tehdit kontrol hizmetinden beklenmeyen yanıt alındı.",
+        retryable: true,
+        provider: "Threat.live",
+      }, 502);
+    }
+
     return json({
       checked: true,
-      matched,
-      message: matched
-        ? "Bu bağlantı, bilinen çevrimiçi tehditlerle eşleşti. Açmayın."
-        : "Kontrol sırasında bilinen bir eşleşme bulunamadı. Bu, bağlantının güvenli olduğunu kanıtlamaz.",
+      matched: result.listed,
+      message: result.listed
+        ? "Bu bağlantı Threat.live tehdit kayıtlarında bulundu. Açmayın."
+        : "Threat.live kayıtlarında eşleşme bulunamadı. Bu, bağlantının güvenli olduğunu kanıtlamaz.",
       checkedAt: new Date().toISOString(),
-      provider: "Google Web Risk",
+      provider: "Threat.live",
+      categories: Array.isArray(result.categories) ? result.categories : [],
     });
   } catch {
     return json({ error: "İstek işlenemedi. Bağlantıyı kontrol edip yeniden deneyin." }, 400);
