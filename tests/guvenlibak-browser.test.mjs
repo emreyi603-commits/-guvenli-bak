@@ -80,3 +80,49 @@ test("QR kamera desteklenmediğinde elle giriş açıklaması verir", async () =
   await page.waitForTimeout(100);
   assert.match(dialogMessage, /QR taramayı desteklemiyor/);
 });
+
+test("kamera QR kodunu algılar, bağlantıyı kontrol eder ve kamerayı kapatır", async () => {
+  await page.addInitScript(() => {
+    let detected = false;
+    window.BarcodeDetector = class {
+      constructor(options) {
+        window.__barcodeFormats = options.formats;
+      }
+      async detect() {
+        if (detected) return [];
+        detected = true;
+        return [{ rawValue: "https://example.com" }];
+      }
+    };
+    const tracks = [{ stopped: false, stop() { this.stopped = true; } }];
+    window.__cameraTracks = tracks;
+    Object.defineProperty(navigator, "mediaDevices", {
+      configurable: true,
+      value: {
+        async getUserMedia(constraints) {
+          window.__cameraConstraints = constraints;
+          return {
+            getTracks: () => tracks,
+          };
+        },
+      },
+    });
+    HTMLMediaElement.prototype.play = async function () {};
+    window.requestAnimationFrame = (callback) => {
+      callback();
+      return 1;
+    };
+    window.cancelAnimationFrame = () => {};
+  });
+
+  await page.reload();
+  await page.locator("#camera").click();
+  await page.locator("#qrText").waitFor();
+  await page.waitForFunction(() => document.querySelector("#qrText").value === "https://example.com");
+  await page.locator("#qrResult").getByText(/Threat.live kayıtlarında eşleşme bulunamadı/).waitFor();
+  assert.deepEqual(await page.evaluate(() => window.__barcodeFormats), ["qr_code"]);
+  assert.equal(await page.evaluate(() => window.__cameraConstraints.video.facingMode), "environment");
+  assert.equal(await page.evaluate(() => window.__cameraTracks[0].stopped), true);
+  assert.equal(await page.locator("#stop").isDisabled(), true);
+  assert.equal(await page.locator("#camera").isDisabled(), false);
+});
