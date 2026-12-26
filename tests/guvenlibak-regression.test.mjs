@@ -20,6 +20,7 @@ const declarations = [
   extractFunction("normalizeCandidate", "extractUrls"),
   extractFunction("extractUrls", "inspect"),
   'const BRAND_DOMAINS = ["google.com","microsoft.com","apple.com","paypal.com","amazon.com","facebook.com","instagram.com","whatsapp.com","netflix.com"];',
+  extractFunction("isBrandImitation", "inspect"),
   extractFunction("inspect", "checkThreat"),
   "globalThis.api = { normalizeCandidate, extractUrls, inspect };"
 ].join("\n");
@@ -58,4 +59,9 @@ test("zararsız görünen metinde kesin güvenli iddiası kurmaz", () => {
   const result = inspect("Merhaba, yarın görüşürüz.");
   assert.equal(result.level, "Belirgin bir risk işareti bulunamadı");
   assert.match(result.detail, /güvenli olduğu anlamına gelmez/i);
+});
+
+test("marka alan adının alt alan adı gibi gösterilmesini yakalar", () => {
+  const result = inspect("https://paypal-login.example");
+  assert.match(result.detail, /marka adını taklit ediyor olabilir/i);
 });
