@@ -30,6 +30,9 @@ jobs:
         with:
           node-version: 22
 
+      - name: GüvenliBak regresyon testlerini çalıştır
+        run: node --test tests/*.test.mjs
+
       - name: Tarayıcı JavaScript sözdizimini denetle
         shell: bash
         run: |
