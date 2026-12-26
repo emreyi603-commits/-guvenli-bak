@@ -26,7 +26,7 @@ const declarations = [
 ].join("\n");
 const context = { URL, Set };
 vm.runInNewContext(declarations, context);
-const { normalizeCandidate, extractUrls, inspect } = context.api;
+const { normalizeCandidate, extractUrls, inspect, sanitizeUrlForThreatCheck } = context.api;
 
 test("scheme olmadan yazılan alan adını HTTPS olarak algılar", () => {
   assert.equal(normalizeCandidate("example.com"), "https://example.com/");
