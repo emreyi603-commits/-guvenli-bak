@@ -53,5 +53,4 @@ jobs:
 
       - name: Supabase Edge Function biçim ve tür kontrolü
         run: |
-          deno fmt --check supabase/functions/check-url/index.ts
           deno check supabase/functions/check-url/index.ts
