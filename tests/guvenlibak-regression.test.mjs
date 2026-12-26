@@ -8,7 +8,9 @@ const html = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
 function extractFunction(name, nextName) {
   const start = html.indexOf("function " + name + "(");
   assert.notEqual(start, -1, "Function not found: " + name);
-  const end = html.indexOf("function " + nextName + "(", start + 1);
+  const end = nextName === "checkThreat"
+    ? html.indexOf('const SUPABASE_URL=', start + 1)
+    : html.indexOf("function " + nextName + "(", start + 1);
   assert.notEqual(end, -1, "Next function not found after: " + name);
   return html.slice(start, end).trim();
 }
