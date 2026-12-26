@@ -59,3 +59,19 @@ test("zararsız görünen metinde kesin güvenli iddiası kurmaz", () => {
   assert.equal(result.level, "Belirgin bir risk işareti bulunamadı");
   assert.match(result.detail, /güvenli olduğu anlamına gelmez/i);
 });
+
+
+test("IP adresi kullanan bağlantıyı şüpheli işaretler", () => {
+  const result = inspect("Kontrol et: https://192.0.2.1/login");
+  assert.match(result.detail, /IP adresi kullanan bağlantı/);
+});
+
+test("HTTPS kullanmayan bağlantıyı işaretler", () => {
+  const result = inspect("Kontrol et: http://example.com/login");
+  assert.match(result.detail, /HTTPS kullanmayan bağlantı/);
+});
+
+test("benzer karakterli uluslararası alan adını dikkat uyarısıyla işaretler", () => {
+  const result = inspect("Giriş: https://раypal.com");
+  assert.match(result.detail, /Uluslararası\/benzer karakter içeren alan adı/);
+});
