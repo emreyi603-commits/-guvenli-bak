@@ -113,7 +113,7 @@ function inspect(value){
    if(ascii||/[^\x00-\x7F]/.test(host))flags.push("Uluslararası/benzer karakter içeren alan adı; dikkatle doğrulayın");
    if(u.protocol!=="https:")flags.push("HTTPS kullanmayan bağlantı");
    if(host.split(".").length>4)flags.push("Alışılmadık uzun alan adı");
-   if(isBrandImitation(host))flags.push("Bilinen bir markayı taklit eden alan adı olabilir");
+   if(isBrandImitation(host))flags.push("Bilinen marka adını taklit ediyor olabilir");
    for(const brand of BRAND_DOMAINS){const root=brand.split(".")[0];if(compact!==brand&&!compact.endsWith("."+brand)&&compact.includes(root)&&!compact.endsWith(brand)){flags.push("Bilinen marka adını taklit ediyor olabilir: "+root);break;}}
    for(const [key,val] of u.searchParams){if(REDIRECT_KEYS.has(key.toLowerCase())&&normalizeCandidate(val))flags.push("Bağlantı başka bir adrese yönlendirme parametresi içeriyor");}
   }catch{flags.push("Biçimi çözümlenemeyen bağlantı");}
