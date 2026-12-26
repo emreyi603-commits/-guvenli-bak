@@ -21,6 +21,7 @@ const declarations = [
   extractFunction("extractUrls", "inspect"),
   'const BRAND_DOMAINS = ["google.com","microsoft.com","apple.com","paypal.com","amazon.com","facebook.com","instagram.com","whatsapp.com","netflix.com"];',
   extractFunction("inspect", "checkThreat"),
+  html.slice(html.indexOf("const SENSITIVE_QUERY_KEY="), html.indexOf("async function checkThreat(")),
   "globalThis.api = { normalizeCandidate, extractUrls, inspect, sanitizeUrlForThreatCheck };"
 ].join("\n");
 const context = { URL, Set };
