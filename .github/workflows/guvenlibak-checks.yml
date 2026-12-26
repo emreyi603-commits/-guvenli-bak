@@ -1,0 +1,56 @@
+name: GüvenliBak PR kontrolleri
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "index.html"
+      - "supabase/functions/check-url/**"
+      - ".github/workflows/guvenlibak-checks.yml"
+  push:
+    branches: ["feature/gelismis-baglanti-kontrolu"]
+    paths:
+      - "index.html"
+      - "supabase/functions/check-url/**"
+      - ".github/workflows/guvenlibak-checks.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  static-checks:
+    name: JavaScript ve Edge Function sözdizimi
+    runs-on: ubuntu-latest
+    steps:
+      - name: Depoyu al
+        uses: actions/checkout@v4
+
+      - name: Node.js kur
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Tarayıcı JavaScript sözdizimini denetle
+        shell: bash
+        run: |
+          node <<'NODE'
+          const fs = require('node:fs');
+          const html = fs.readFileSync('index.html', 'utf8');
+          const scripts = [...html.matchAll(/<script>([\\s\\S]*?)<\\/script>/gi)];
+          if (scripts.length !== 1) {
+            console.error(`Beklenen 1 satır içi script, bulunan: ${scripts.length}`);
+            process.exit(1);
+          }
+          fs.writeFileSync('/tmp/guvenlibak-inline.js', scripts[0][1]);
+          NODE
+          node --check /tmp/guvenlibak-inline.js
+
+      - name: Deno kur
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+
+      - name: Supabase Edge Function biçim ve tür kontrolü
+        run: |
+          deno fmt --check supabase/functions/check-url/index.ts
+          deno check supabase/functions/check-url/index.ts
