@@ -34,7 +34,13 @@ jobs:
         with:
           node-version: 22
 
-      - name: GüvenliBak regresyon testlerini çalıştır
+      - name: Playwright kur
+        run: npm install --no-save --package-lock=false playwright
+
+      - name: Chromium tarayıcısını kur
+        run: npx playwright install --with-deps chromium
+
+      - name: GüvenliBak regresyon ve tarayıcı testlerini çalıştır
         run: node --test tests/*.test.mjs
 
       - name: Tarayıcı JavaScript sözdizimini denetle
