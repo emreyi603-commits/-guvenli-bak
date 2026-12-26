@@ -5,34 +5,20 @@ import vm from "node:vm";
 
 const html = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
 
-function extractFunction(name) {
+function extractFunction(name, nextName) {
   const start = html.indexOf("function " + name + "(");
   assert.notEqual(start, -1, "Function not found: " + name);
-  const open = html.indexOf("{", start);
-  let depth = 0;
-  let quote = null;
-  let escaped = false;
-  for (let i = open; i < html.length; i++) {
-    const ch = html[i];
-    if (quote) {
-      if (escaped) escaped = false;
-      else if (ch === "\\") escaped = true;
-      else if (ch === quote) quote = null;
-      continue;
-    }
-    if (ch === "'" || ch === '"' || ch === "\`") { quote = ch; continue; }
-    if (ch === "{") depth++;
-    if (ch === "}") {\n      depth--;\n      if (depth === 0) return html.slice(start, i + 1);\n    }
-  }
-  throw new Error("Unclosed function: " + name);
+  const end = html.indexOf("function " + nextName + "(", start + 1);
+  assert.notEqual(end, -1, "Next function not found after: " + name);
+  return html.slice(start, end).trim();
 }
 
 const declarations = [
   'const REDIRECT_KEYS = new Set(["url","u","redirect","redirect_url","redirect_uri","next","return","returnurl","continue","target","dest","destination","to"]);',
-  extractFunction("normalizeCandidate"),
-  extractFunction("extractUrls"),
+  extractFunction("normalizeCandidate", "extractUrls"),
+  extractFunction("extractUrls", "inspect"),
   'const BRAND_DOMAINS = ["google.com","microsoft.com","apple.com","paypal.com","amazon.com","facebook.com","instagram.com","whatsapp.com","netflix.com"];',
-  extractFunction("inspect"),
+  extractFunction("inspect", "checkThreat"),
   "globalThis.api = { normalizeCandidate, extractUrls, inspect };"
 ].join("\n");
 const context = { URL, Set };
