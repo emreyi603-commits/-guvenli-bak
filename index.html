@@ -132,7 +132,7 @@ async function show(id,value){
   if(requestTimes.length>=8){el.textContent+="\n\nDakikalık kontrol sınırına ulaşıldı. Bir dakika sonra tekrar deneyin.";break;}
   if(now-(lastRequested.get(url)||0)<2000){el.textContent+="\n\nAynı bağlantı için kısa aralıkla tekrar sorgu engellendi.";continue;}
   requestTimes.push(now);lastRequested.set(url,now);
-  el.textContent+="\n\nThreat.live kontrol ediliyor: "+url;
+  el.textContent+="\n\nThreat.live kontrol ediliyor: "+sanitizeUrlForThreatCheck(url);
   try{
    const result=await checkThreat(url);
    if(result.matched){state="danger";priority=Math.max(priority,4);paint();}
