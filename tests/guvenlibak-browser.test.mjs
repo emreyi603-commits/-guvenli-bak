@@ -107,6 +107,12 @@ test("kamera QR kodunu algılar, bağlantıyı kontrol eder ve kamerayı kapatı
         },
       },
     });
+    let assignedStream = null;
+    Object.defineProperty(HTMLMediaElement.prototype, "srcObject", {
+      configurable: true,
+      get() { return assignedStream; },
+      set(value) { assignedStream = value; },
+    });
     HTMLMediaElement.prototype.play = async function () {};
     window.requestAnimationFrame = (callback) => setTimeout(callback, 0);
     window.cancelAnimationFrame = (id) => clearTimeout(id);
