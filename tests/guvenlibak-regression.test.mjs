@@ -21,7 +21,7 @@ const declarations = [
   extractFunction("extractUrls", "inspect"),
   'const BRAND_DOMAINS = ["google.com","microsoft.com","apple.com","paypal.com","amazon.com","facebook.com","instagram.com","whatsapp.com","netflix.com"];',
   extractFunction("inspect", "checkThreat"),
-  "globalThis.api = { normalizeCandidate, extractUrls, inspect };"
+  "globalThis.api = { normalizeCandidate, extractUrls, inspect, sanitizeUrlForThreatCheck };"
 ].join("\n");
 const context = { URL, Set };
 vm.runInNewContext(declarations, context);
@@ -74,4 +74,20 @@ test("HTTPS kullanmayan bağlantıyı işaretler", () => {
 test("benzer karakterli uluslararası alan adını dikkat uyarısıyla işaretler", () => {
   const result = inspect("Giriş: https://раypal.com");
   assert.match(result.detail, /Uluslararası\/benzer karakter içeren alan adı/);
+});
+
+test("Threat.live öncesi hassas sorgu değerlerini maskeler", () => {
+  const safe = sanitizeUrlForThreatCheck("https://example.com/login?token=abc123&campaign=spring&email=user%40example.com#private");
+  const parsed = new URL(safe);
+  assert.equal(parsed.searchParams.get("token"), "[REDACTED]");
+  assert.equal(parsed.searchParams.get("email"), "[REDACTED]");
+  assert.equal(parsed.searchParams.get("campaign"), "spring");
+  assert.equal(parsed.hash, "");
+});
+
+test("Threat.live öncesi URL kullanıcı adı ve parolasını kaldırır", () => {
+  const safe = sanitizeUrlForThreatCheck("https://alice:secret@example.com/account");
+  const parsed = new URL(safe);
+  assert.equal(parsed.username, "");
+  assert.equal(parsed.password, "");
 });
