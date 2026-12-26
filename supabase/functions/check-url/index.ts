@@ -1,4 +1,26 @@
 import { withSupabase } from "npm:@supabase/server@1";
+// Best-effort per-isolate throttle. Use a shared store (for example Redis) for
+// a strict global limit across Edge Function instances.
+const rateBuckets = new Map<string, number[]>();
+const RATE_WINDOW_MS = 60_000;
+const RATE_MAX = 20;
+function isRateLimited(req: Request): boolean {
+  const ip = req.headers.get("cf-connecting-ip") || "unknown";
+  const now = Date.now();
+  const recent = (rateBuckets.get(ip) || []).filter((t) => now - t < RATE_WINDOW_MS);
+  if (recent.length >= RATE_MAX) {
+    rateBuckets.set(ip, recent);
+    return true;
+  }
+  recent.push(now);
+  rateBuckets.set(ip, recent);
+  if (rateBuckets.size > 2000) {
+    for (const [key, values] of rateBuckets) {
+      if (!values.some((t) => now - t < RATE_WINDOW_MS)) rateBuckets.delete(key);
+    }
+  }
+  return false;
+}
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
@@ -8,6 +30,7 @@ const securedHandler = withSupabase({ auth: "publishable" }, async (req: Request
   const json = (body: Record<string, unknown>, status = 200) =>
     new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, "Content-Type": "application/json" } });
   if (req.method !== "POST") return json({ error: "Yalnızca POST isteği kabul edilir." }, 405);
+  if (isRateLimited(req)) return json({ error: "Çok sık kontrol isteği gönderildi. Bir dakika sonra tekrar deneyin.", retryable: true }, 429);
   const apiKey = Deno.env.get("THREAT_LIVE_API_KEY");
   if (!apiKey) return json({ error: "Tehdit kontrol hizmeti yapılandırılmamış." }, 503);
   try {
