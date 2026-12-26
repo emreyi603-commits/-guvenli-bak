@@ -22,7 +22,7 @@ function extractFunction(name) {
     }
     if (ch === "'" || ch === '"' || ch === "\`") { quote = ch; continue; }
     if (ch === "{") depth++;
-    if (ch === "}" && --depth === 0) return html.slice(start, i + 1);
+    if (ch === "}") {\n      depth--;\n      if (depth === 0) return html.slice(start, i + 1);\n    }
   }
   throw new Error("Unclosed function: " + name);
 }
