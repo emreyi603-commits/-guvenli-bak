@@ -50,7 +50,7 @@ a{color:var(--accent)}footer{color:var(--muted);font-size:12px;margin-top:24px}
 <script>
 const $=id=>document.getElementById(id);
 const REDIRECT_KEYS=new Set(["url","u","redirect","redirect_url","redirect_uri","next","return","returnurl","continue","target","dest","destination","to"]);
-const BRAND_DOMAINS=["google.com","microsoft.com","apple.com","paypal.com","amazon.com","facebook.com","instagram.com","whatsapp.com"," netflix.com".trim()];
+const BRAND_DOMAINS=["google.com","microsoft.com","apple.com","paypal.com","amazon.com","facebook.com","instagram.com","whatsapp.com","netflix.com"];
 function normalizeCandidate(raw){
  let value=raw.trim().replace(/^[([{<]+|[)\]},.!?;:'"<>]+$/g,"");
  if(!value)return null;
@@ -71,6 +71,29 @@ function extractUrls(value){
  }
  return [...out];
 }
+function isBrandImitation(host){
+ const normalized=host.toLowerCase().replace(/^www\./,"").replace(/\.$/,"");
+ const labels=normalized.split(".");
+ for(const brand of BRAND_DOMAINS){
+  if(normalized===brand||normalized.endsWith("."+brand))continue;
+  const root=brand.split(".")[0];
+  for(const label of labels){
+   if(label.includes(root)&&label!==root)return true;
+   if(root.length>=5&&label.length>=root.length-1&&label.length<=root.length+1){
+    let previous=Array.from({length:label.length+1},(_,i)=>i);
+    for(let i=1;i<=root.length;i++){
+     const current=[i];
+     for(let j=1;j<=label.length;j++){
+      current[j]=Math.min(current[j-1]+1,previous[j]+1,previous[j-1]+(root[i-1]===label[j-1]?0:1));
+     }
+     previous=current;
+    }
+    if(previous[label.length]===1)return true;
+   }
+  }
+ }
+ return false;
+}
 function inspect(value){
  const s=value.trim();if(!s)return {level:"İçerik girilmedi",detail:"Önce mesaj, bağlantı veya QR içeriği yapıştırın."};
  const lower=s.toLocaleLowerCase("tr"),flags=[];
@@ -90,7 +113,7 @@ function inspect(value){
    if(ascii||/[^\x00-\x7F]/.test(host))flags.push("Uluslararası/benzer karakter içeren alan adı; dikkatle doğrulayın");
    if(u.protocol!=="https:")flags.push("HTTPS kullanmayan bağlantı");
    if(host.split(".").length>4)flags.push("Alışılmadık uzun alan adı");
-   const compact=host.replace(/^www\./,"");
+   if(isBrandImitation(host))flags.push("Bilinen bir markayı taklit eden alan adı olabilir");
    for(const brand of BRAND_DOMAINS){const root=brand.split(".")[0];if(compact!==brand&&!compact.endsWith("."+brand)&&compact.includes(root)&&!compact.endsWith(brand)){flags.push("Bilinen marka adını taklit ediyor olabilir: "+root);break;}}
    for(const [key,val] of u.searchParams){if(REDIRECT_KEYS.has(key.toLowerCase())&&normalizeCandidate(val))flags.push("Bağlantı başka bir adrese yönlendirme parametresi içeriyor");}
   }catch{flags.push("Biçimi çözümlenemeyen bağlantı");}
