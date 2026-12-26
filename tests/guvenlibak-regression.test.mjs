@@ -40,7 +40,7 @@ test("yaygın yönlendirme parametresindeki hedefi ayrıca çıkarır", () => {
 
 test("marka taklidi olabilecek alan adı için uyarı üretir", () => {
   const result = inspect("Lütfen giriş yap: https://paypal-login.example");
-  assert.match(result.detail, /markasını taklit/i);
+  assert.match(result.detail, /marka adını taklit ediyor olabilir/i);
 });
 
 test("şifre ve aciliyet baskısı içeren mesajı işaretler", () => {
