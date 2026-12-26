@@ -101,8 +101,18 @@ function inspect(value){
 }
 const SUPABASE_URL="https://yiijypagweqavcnworel.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY="sb_publishable_QlhesUO9mJNzZ3w-kRCZYg_9zjtIa0N";
+const SENSITIVE_QUERY_KEY=/(?:^|[_-])(token|access_token|refresh_token|id_token|auth|authorization|password|passwd|pwd|secret|api[_-]?key|key|session|sessionid|sid|code|otp|email|phone|mobile|verification|verify|signature|sig)(?:$|[_-])/i;
+function sanitizeUrlForThreatCheck(raw){
+ const u=new URL(raw);
+ // Credentials, fragments, and sensitive query values can contain account/session secrets.
+ u.username="";u.password="";u.hash="";
+ for(const key of [...u.searchParams.keys()]){
+  if(SENSITIVE_QUERY_KEY.test(key))u.searchParams.set(key,"[REDACTED]");
+ }
+ return u.href;
+}
 async function checkThreat(url){
- const response=await fetch(SUPABASE_URL+"/functions/v1/check-url",{method:"POST",headers:{"Content-Type":"application/json","apikey":SUPABASE_PUBLISHABLE_KEY},body:JSON.stringify({url})});
+ const response=await fetch(SUPABASE_URL+"/functions/v1/check-url",{method:"POST",headers:{"Content-Type":"application/json","apikey":SUPABASE_PUBLISHABLE_KEY},body:JSON.stringify({url:sanitizeUrlForThreatCheck(url)})});
  const data=await response.json().catch(()=>({}));
  if(!response.ok)throw new Error(data.error||"Tehdit kontrolü şu anda yapılamadı.");
  return data;
